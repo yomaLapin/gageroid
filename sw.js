@@ -1,54 +1,41 @@
-const CACHE_NAME = 'gageroid-cache-v1';
-const urlsToCache = [
-    './',
-    './index.html',
-    './manifest.webmanifest',
-    './icons/icon-192.png',
-    './icons/icon-512.png',
-    './icons/icon-maskable-512.png',
-    './icons/apple-touch-icon.png',
-    'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
-];
-
+'use strict';
+const CACHE_PREFIX = 'gageroid-cache-';
+const CACHE_NAME = CACHE_PREFIX + 'v2-202612001';
+const ROOT = new URL('./', self.location.href);
+const CORE = ['index.html', 'manifest.webmanifest'];
+const OPTIONAL = ['icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
+const url = path => new URL(path, ROOT).href;
 self.addEventListener('install', event => {
-    event.waitUntil(
-        caches.open(CACHE_NAME).then(cache => {
-            return cache.addAll(urlsToCache);
-        })
-    );
-    self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // 업데이트된 프로그램을 HTTP 캐시가 아닌 네트워크에서 확보한다.
+    await cache.addAll(CORE.map(path => new Request(url(path), {cache:'reload'})));
+    await Promise.allSettled(OPTIONAL.map(path => cache.add(new Request(url(path), {cache:'reload'}))));
+    await self.skipWaiting();
+  })());
 });
-
 self.addEventListener('activate', event => {
-    event.waitUntil(
-        caches.keys().then(cacheNames => {
-            return Promise.all(
-                cacheNames.map(cacheName => {
-                    // Update cache: delete old ones except current
-                    if (cacheName !== CACHE_NAME) {
-                        return caches.delete(cacheName);
-                    }
-                })
-            );
-        })
-    );
-    self.clients.claim();
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME).map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
-
 self.addEventListener('fetch', event => {
-    event.respondWith(
-        caches.match(event.request).then(response => {
-            if (response) {
-                return response;
-            }
-            return fetch(event.request).then(fetchRes => {
-                return fetchRes;
-            }).catch(() => {
-                // Offline fallback logic
-                return new Response('GaGeRoid Offline Mode', {
-                    headers: { 'Content-Type': 'text/plain' }
-                });
-            });
-        })
-    );
+  const request = event.request, requested = new URL(request.url);
+  if (request.method !== 'GET' || requested.origin !== ROOT.origin || !requested.pathname.startsWith(ROOT.pathname)) return;
+  // 앱의 화면은 설치 시 저장한 동일 버전 index.html을 사용하여 코드 불일치를 방지한다.
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return await cache.match(url('index.html')) || await fetch(request);
+    })());
+    return;
+  }
+  const allowed = [...CORE,...OPTIONAL].map(url);
+  if (!allowed.includes(requested.href)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    return await cache.match(request) || await fetch(request);
+  })());
 });

@@ -1,865 +1,232 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>GaGeRoid</title>
-
-    <!-- PWA 테마 색상 및 iOS 지원 설정 -->
-    <meta name="theme-color" content="#4A90E2">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="GaGeRoid">
-
-    <!-- PWA 정적 Manifest 및 아이콘 설정 -->
-    <link rel="manifest" href="./manifest.webmanifest">
-    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-
-    <!-- PDF 생성을 위한 html2pdf 라이브러리 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <style>
-        :root {
-            --primary: #4A90E2;
-            --bg: #e4e9f0;
-            --footer-bg: #2c3e50;
-            --text: #333;
-            --border: #cbd5e1;
-            --red: #e74c3c;
-            --blue: #3498db;
-            --app-height: 100vh;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
-        
-        html, body { background-color: var(--footer-bg); height: var(--app-height); overflow: hidden; }
-        body { display: flex; flex-direction: column; }
-        
-        .tab-bar { display: flex; background-color: #fff; border-bottom: 2px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.08); flex-shrink: 0; align-items: center; position: relative; z-index: 10; }
-        .tab-btn { flex: 1; padding: 15px 0; border: none; background: none; font-size: 16px; font-weight: bold; color: #888; cursor: pointer; text-align: center; }
-        .tab-btn.active { color: var(--primary); border-bottom: 3px solid var(--primary); }
-        .top-action-btn { padding: 6px 10px; margin-right: 5px; border: none; border-radius: 5px; background: #34495e; color: white; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
-        .pwa-install-btn { background: #27ae60; color: white; display: none; }
-
-        .screen { background-color: var(--bg); flex: 1; display: none; flex-direction: column; overflow: hidden; padding: 15px; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
-        .screen.active { display: flex; }
-
-        .card { background: #fff; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 15px; }
-        .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-        .row:last-child { margin-bottom: 0; }
-        
-        select, input[type="text"], input[type="date"], input[type="time"] { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 16px; margin-top: 5px; }
-        input[type="radio"] { width: auto; margin-right: 8px; transform: scale(1.3); margin-top: 0; }
-
-        .target-controls { display: flex; gap: 5px; margin-left: 10px; flex-wrap: wrap; justify-content: flex-end; }
-        .btn-small { padding: 8px 10px; border: none; border-radius: 5px; background: var(--primary); color: white; font-weight: bold; cursor: pointer; font-size: 13px; }
-        .btn-small.danger { background: var(--red); }
-        .btn-small.gray { background: #7f8c8d; }
-        .btn-small.blue { background: var(--primary); }
-        .btn-small.orange { background: #f39c12; }
-
-        .balance-display { font-size: 24px; font-weight: bold; text-align: right; margin-top: 5px; color: var(--text); }
-        
-        .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
-        .input-group > div { flex: 1; }
-        
-        .action-buttons { display: flex; gap: 10px; margin-top: 15px; }
-        .btn-action { flex: 1; padding: 12px; border: none; border-radius: 5px; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
-        .btn-set { background: #95a5a6; }
-        .btn-deposit { background: var(--red); }
-        .btn-expense { background: var(--blue); }
-
-        .footer-area { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--footer-bg); box-shadow: 0 -3px 10px rgba(0,0,0,0.15); z-index: 10; height: auto; min-height: 50px; }
-        .creator-info { font-size: 12px; color: #ecf0f1; line-height: 1.4; }
-        
-        .history-list { display: flex; flex-direction: column; gap: 10px; }
-        .history-item { border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; flex-direction: column; }
-        .history-item-top { display: flex; justify-content: flex-start; align-items: center; font-size: 12px; color: #777; margin-bottom: 5px; }
-        .history-item-bottom { display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; padding-left: 25px; }
-        .text-red { color: var(--red); }
-        .text-blue { color: var(--blue); }
-
-        .history-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; flex-shrink: 0; }
-
-        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; }
-        .modal-box { background: white; width: 85%; padding: 20px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
-        .modal-text { font-size: 15px; margin-bottom: 20px; line-height: 1.6; white-space: pre-wrap; }
-        .modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
-        .modal-btn { padding: 10px 15px; border: none; border-radius: 5px; font-size: 14px; font-weight: bold; color: white; cursor: pointer; }
-        
-        .text-editing { color: var(--red); font-weight: bold; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2c3e50">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GaGeRoid">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<title>GaGeRoid</title>
+<style>
+:root{--primary:#4a90e2;--bg:#e4e9f0;--nav:#2c3e50;--ink:#243447;--muted:#637184;--border:#cbd5e1;--red:#c0392b;--blue:#2878b8;--green:#207a49}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink);font-size:14px}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:6px;background:var(--primary);color:white;font-weight:650;padding:9px 12px;min-height:38px}
+button:disabled{opacity:.48;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #165ba4;outline-offset:2px}
+button.gray{background:#6c7b88}button.danger{background:#bd3d35}button.deposit{background:#c84840}button.expense{background:#347db7}button.outline{background:white;color:#285c91;border:1px solid #a5bdd5}button.plain{background:transparent;color:var(--ink)}button.small{padding:5px 9px;font-size:12px;min-height:34px}
+button.icon{font-size:23px;padding:0 10px;min-width:44px}
+header{background:var(--nav);color:white;display:flex;align-items:center;gap:10px;padding:calc(7px + env(safe-area-inset-top)) 12px 7px;flex:none}
+header button{background:transparent;color:white}header strong{font-size:18px;letter-spacing:.15px}header #pageTitle{margin-left:auto;font-size:13px;font-weight:600}
+main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px;overscroll-behavior:contain}
+.screen{display:none;max-width:1100px;margin:0 auto}.screen.active{display:block}
+.card{background:#fff;border-radius:9px;padding:13px;margin-bottom:11px;box-shadow:0 1px 4px #172b4510}
+h2{margin:0;font-size:15px}p{margin:6px 0;line-height:1.45}.muted{font-size:12px;color:var(--muted)}label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+input,select{min-width:0;width:100%;background:white;border:1px solid var(--border);border-radius:6px;padding:9px 8px;min-height:42px;font-size:16px}
+input.money{text-align:right;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}.field{margin-bottom:13px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.balance{text-align:right;font-weight:750;font-size:28px;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px}.actions button{flex:1;min-width:0}
+footer{flex:none;background:var(--nav);color:#d7e1ed;padding:7px 12px calc(7px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:10px;font-size:11px;align-items:center}
+#saveStatus.error{color:#ffb2ac}#saveStatus{white-space:normal;text-align:right}
+#shade{position:fixed;inset:0;background:#15243765;z-index:20;display:none}
+#drawer{position:fixed;left:0;top:0;bottom:0;width:min(82vw,295px);background:white;z-index:21;transform:translateX(-105%);transition:transform .18s ease;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));overflow-y:auto}
+#shade.open{display:block}#drawer.open{transform:none}
+.drawer-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;color:var(--nav);font-size:18px;font-weight:bold}
+#drawer button.nav{width:100%;display:flex;justify-content:space-between;align-items:center;background:white;color:var(--ink);text-align:left;min-height:49px;padding:10px 13px;font-size:15px}
+#drawer button.nav.active{background:#e8f1fc;color:#235f9f}
+#drawer hr{border:0;border-top:1px solid #e4e9f0;margin:9px 0}
+.tablecard{padding:8px;overflow:hidden}.table-title{padding:4px 5px 10px}.table-scroll{max-width:100%;overflow:auto;overscroll-behavior:contain}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:12px}
+th,td{padding:10px 8px;border-bottom:1px solid #e4e9f0;white-space:nowrap;text-align:right;background:white}
+th{background:#f1f5f9;color:#536477;font-size:11px;position:sticky;top:0;z-index:2}
+td.left,th.left{text-align:left}
+.overview-table{min-width:760px;table-layout:fixed}
+.overview-table .fixed1{position:sticky;left:0;z-index:3;width:46px;text-align:center}
+.overview-table .fixed2{position:sticky;left:46px;z-index:3;width:119px;text-align:left;box-shadow:2px 0 4px #20364b13}
+.overview-table th.fixed1,.overview-table th.fixed2{z-index:5}
+.overview-table .fixed2 .alias{white-space:normal;overflow-wrap:anywhere;font-size:13px;font-weight:700}
+.overview-table .fixed2 .purpose{white-space:normal;overflow-wrap:anywhere;color:var(--muted);font-size:11px}
+.overview-table td:last-child{font-weight:750}
+tfoot td{background:#f1f5f9;font-weight:700}
+.neg{color:var(--red)}.pos{color:var(--red)}.out{color:var(--blue)}.zero{color:var(--ink)}
+.empty{text-align:center;padding:20px 8px;color:var(--muted);font-size:13px}
+.notice{padding:10px;border-radius:6px;background:#f1f5f9;color:#536477;font-size:12px;line-height:1.45}
+#shortageCard{min-height:160px}.shortage{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:#fff1f0;color:var(--ink);border:1px solid #f5d0cd;padding:13px 12px;margin-top:8px;text-align:left;min-height:64px}
+.shortage strong{color:var(--red);font-size:20px;font-weight:750;white-space:nowrap}.shortage small{display:block;color:var(--muted);font-weight:400;margin-top:3px}.shortage span{min-width:0;overflow-wrap:anywhere}
+.no-short{color:var(--green);font-weight:650;text-align:center;padding:35px 0 25px}
+hr.sep{border:0;border-top:1px solid #e6ebf1;margin:12px 0}
+.transfer-history{max-height:88px;overflow-y:auto;overscroll-behavior:contain}
+.move{height:44px;display:flex;align-items:center;gap:5px;border-bottom:1px solid #e4e9f0;font-size:12px;padding:2px 0}
+.move .route{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.move .move-amount{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.move button{padding:5px 7px;font-size:11px;min-height:32px}
+.history-row{display:flex;gap:10px;align-items:center;padding:11px 5px;border-bottom:1px solid #e4e9f0}
+.history-row input[type=radio]{width:18px;min-height:18px;flex:none}.history-row .memo{overflow-wrap:anywhere}.history-row .amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#historyList{min-height:80px}
+#settingsPanel .setting{padding:9px 0;border-top:1px solid #e4e9f0;display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center}
+dialog{border:0;border-radius:11px;padding:18px;max-width:min(92vw,500px);width:100%;color:var(--ink);background:white;box-shadow:0 9px 40px #1b293b44}
+dialog::backdrop{background:#14203080}dialog h2{font-size:17px;margin-bottom:12px}dialog #dialogText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}dialog .dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+#toast{position:fixed;z-index:50;bottom:calc(45px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 15px;max-width:92vw;border-radius:7px;background:#26374b;color:white;box-shadow:0 3px 15px #0003;font-size:13px;text-align:center;display:none}
+[hidden]{display:none!important}
+@media (min-width:760px){main{padding:18px}.entry-width{max-width:620px;margin:auto}.move{font-size:13px}.overview-table{min-width:850px}.overview-table .fixed2{width:155px}}
+@media (max-width:360px){main{padding:8px}.card{padding:10px}.row{gap:5px}.actions{gap:4px}.actions button{font-size:12px;padding:8px 5px}.shortage strong{font-size:16px}}
+@media (prefers-reduced-motion:reduce){#drawer{transition:none}}
+</style>
 </head>
 <body>
-
-    <div class="tab-bar">
-        <button class="tab-btn active" onclick="switchTab('screen1')">금액입력</button>
-        <button class="tab-btn" onclick="switchTab('screen2')">내역</button>
-        <button id="installAppBtn" class="top-action-btn pwa-install-btn" onclick="installPWA()">앱 설치</button>
-        <button class="top-action-btn" onclick="toggleFullScreen()">전체화면</button>
-    </div>
-
-    <!-- 화면 1: 금액입력 -->
-    <div id="screen1" class="screen active" style="overflow-y: auto;">
-        <div class="card">
-            <div class="row">
-                <div style="flex:1; min-width: 0;">
-                    <div style="font-size:12px; color:#777;">대상</div>
-                    <select id="targetSelect1" onchange="changeTarget(this.value)"></select>
-                </div>
-                <div class="target-controls">
-                    <button class="btn-small" onclick="createAccount()">+</button>
-                    <button class="btn-small danger" onclick="confirmDeleteAccount()">-</button>
-                    <button class="btn-small gray" onclick="document.getElementById('fileInput').click()">load</button>
-                    <button class="btn-small orange" onclick="renameAccount()">rename</button>
-                    <input type="file" id="fileInput" accept=".json" style="display:none;" onchange="handleFileSelect(event)">
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <div style="font-size:12px; color:#777;">잔액</div>
-            <div id="currentBalanceDisplay" class="balance-display">0</div>
-        </div>
-
-        <div class="card">
-            <div class="input-group">
-                <div>
-                    <div id="dateLabel" style="font-size:12px; color:#777;">Date</div>
-                    <input type="date" id="inputDate">
-                </div>
-                <div>
-                    <div style="font-size:12px; color:#777;">Time</div>
-                    <input type="time" id="inputTime">
-                </div>
-            </div>
-            <div style="margin-bottom: 15px;">
-                <div id="amountLabel" style="font-size:12px; color:#777;">금액</div>
-                <input type="text" id="inputAmount" placeholder="금액 입력" inputmode="numeric" oninput="formatNumber(this)">
-            </div>
-            <div>
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <div style="font-size:12px; color:#777;">내용</div>
-                    <div style="display:flex; gap:5px;">
-                        <button id="btnCancelEdit" class="btn-small gray" style="display:none; padding:2px 8px; font-size:12px;" onclick="cancelEditingAndReturn()">수정취소</button>
-                        <button id="btnDeleteHistory" class="btn-small danger" style="display:none; padding:2px 8px; font-size:12px;" onclick="confirmDeleteHistory()">삭제</button>
-                    </div>
-                </div>
-                <input type="text" id="inputMemo" placeholder="사용내역 입력">
-            </div>
-
-            <div class="action-buttons">
-                <button class="btn-action btn-set" onclick="handleTransactionClick('set')">잔액수정</button>
-                <button class="btn-action btn-deposit" onclick="handleTransactionClick('deposit')">입금</button>
-                <button class="btn-action btn-expense" onclick="handleTransactionClick('expense')">지출</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 화면 2: 내역 -->
-    <div id="screen2" class="screen">
-        <div class="card" style="flex-shrink: 0; margin-bottom: 10px;">
-            <div style="font-size:12px; color:#777;">대상</div>
-            <select id="targetSelect2" onchange="changeTarget(this.value)"></select>
-        </div>
-
-        <div class="card" style="flex: 1; display: flex; flex-direction: column; padding: 0; overflow: hidden; margin-bottom: 10px;">
-            <div style="padding: 15px; border-bottom: 2px solid var(--text); flex-shrink: 0; background: #fff;">
-                <h3 id="historyBalanceTitle">현재잔액: 0</h3>
-            </div>
-            <div id="historyList" class="history-list" style="padding: 15px; overflow-y: auto; flex: 1;">
-            </div>
-        </div>
-
-        <div class="history-actions">
-            <button class="btn-small blue" onclick="editSelectedHistory()">수정</button>
-            <button class="btn-small gray" onclick="exportPDF()">PDF</button>
-            <button class="btn-small danger" onclick="confirmClearHistory()">내역정리</button>
-        </div>
-    </div>
-
-    <div class="footer-area">
-        <div class="creator-info">
-            제작: yomaLapin<br>Ver: 202610-005 (Load Fix)
-        </div>
-        <button class="btn-small" style="background:#2ecc71;" onclick="exportJSON()">save</button>
-    </div>
-
-    <div id="customModal" class="modal-overlay">
-        <div class="modal-box">
-            <div id="modalText" class="modal-text"></div>
-            <div id="modalBtns" class="modal-btns"></div>
-        </div>
-    </div>
-
-    <script>
-        let deferredPrompt = null;
-        const installBtn = document.getElementById('installAppBtn');
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
-
-        // PWA Service Worker 정적 등록
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/gageroid/sw.js', {
-                    scope: '/gageroid/'
-                })
-                    .then(reg => console.log('Service Worker Registered:', reg.scope))
-                    .catch(err => console.log('Service Worker Register Error:', err));
-            });
-        }
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault(); 
-            deferredPrompt = e; 
-            if (installBtn && !isStandalone) {
-                installBtn.style.display = 'inline-block';
-            }
-        });
-
-        if (isIOS && !isStandalone && installBtn) {
-            installBtn.style.display = 'inline-block';
-        }
-
-        function installPWA() {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then((choiceResult) => {
-                    if (choiceResult.outcome === 'accepted') {
-                        installBtn.style.display = 'none'; 
-                    }
-                    deferredPrompt = null;
-                });
-            } else if (isIOS) {
-                showModal(
-                    "📱 iOS(아이폰/아이패드) 앱 설치 방법\n\n1. 브라우저 하단 중앙의 [공유] 버튼을 누릅니다.\n2. 메뉴를 내려서 [홈 화면에 추가]를 선택합니다.\n3. 우측 상단의 [추가]를 누르면 설치됩니다.",
-                    [{ text: "확인", color: "var(--primary)", action: closeModal }]
-                );
-            } else {
-                showModal(
-                    "⚠️ 로컬 환경 보안 제한\n\n현재 파일 환경에서는 설치를 진행할 수 없습니다. 깃허브 등 웹 서버 환경에 업로드하신 후 접근해 주세요.",
-                    [{ text: "확인", color: "var(--primary)", action: closeModal }]
-                );
-            }
-        }
-
-        function setAppHeight() {
-            let docHeight = window.innerHeight;
-            document.documentElement.style.setProperty('--app-height', `${docHeight}px`);
-        }
-        window.addEventListener('resize', setAppHeight);
-        setAppHeight();
-
-        function toggleFullScreen() {
-            if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen().catch(err => {
-                    alert(`전체화면 모드를 지원하지 않는 환경입니다: ${err.message}`);
-                });
-            } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                }
-            }
-        }
-
-        let db;
-        let accounts = [];
-        let transactions = [];
-        let currentAccountId = null;
-        let pendingFileContent = null;
-        let editingTransactionId = null; 
-
-        // 데이터베이스 설정 변경 없음
-        const request = indexedDB.open("GaGeRoidDB", 1);
-        request.onupgradeneeded = (e) => {
-            db = e.target.result;
-            if (!db.objectStoreNames.contains('accounts')) {
-                db.createObjectStore('accounts', { keyPath: 'id' });
-            }
-            if (!db.objectStoreNames.contains('transactions')) {
-                db.createObjectStore('transactions', { keyPath: 'id' });
-            }
-        };
-        request.onsuccess = (e) => {
-            db = e.target.result;
-            loadDataFromDB();
-        };
-
-        function setDefaultDateTime() {
-            const now = new Date();
-            document.getElementById('inputDate').value = now.toISOString().split('T')[0];
-            document.getElementById('inputTime').value = now.toTimeString().slice(0,5);
-        }
-
-        function switchTab(screenId) {
-            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            
-            document.getElementById(screenId).classList.add('active');
-            if(screenId === 'screen1') {
-                document.querySelectorAll('.tab-btn')[0].classList.add('active');
-                updateUI();
-            } else {
-                document.querySelectorAll('.tab-btn')[1].classList.add('active');
-                renderHistory();
-            }
-        }
-
-        function loadDataFromDB() {
-            const tx = db.transaction(['accounts', 'transactions'], 'readonly');
-            
-            const accReq = tx.objectStore('accounts').getAll();
-            accReq.onsuccess = () => {
-                accounts = accReq.result;
-                accounts.sort((a, b) => b.lastModified - a.lastModified);
-                
-                const trReq = tx.objectStore('transactions').getAll();
-                trReq.onsuccess = () => {
-                    transactions = trReq.result;
-                    
-                    if(accounts.length > 0) {
-                        currentAccountId = accounts[0].id;
-                        updateSelectBoxes();
-                        updateUI();
-                    } else {
-                        setTimeout(() => alert("생성된 계좌가 없습니다. [+]를 눌러 생성하거나 [load]로 파일을 불러오세요."), 500);
-                    }
-                    setDefaultDateTime();
-                };
-            };
-        }
-
-        function changeTarget(id) {
-            currentAccountId = id;
-            document.getElementById('targetSelect1').value = id;
-            document.getElementById('targetSelect2').value = id;
-            updateAccountModified(id);
-            cancelEditing();
-            updateUI();
-            if(document.getElementById('screen2').classList.contains('active')) {
-                renderHistory();
-            }
-        }
-
-        function createAccount() {
-            const name = prompt("새로운 계좌 또는 카드명을 입력하세요.");
-            if(name && name.trim()) {
-                const newAcc = { id: Date.now().toString(), name: name.trim(), lastModified: Date.now() };
-                const tx = db.transaction('accounts', 'readwrite');
-                tx.objectStore('accounts').add(newAcc);
-                tx.oncomplete = () => {
-                    accounts.push(newAcc);
-                    currentAccountId = newAcc.id;
-                    updateSelectBoxes();
-                    cancelEditing();
-                    updateUI();
-                };
-            }
-        }
-
-        function renameAccount() {
-            if(!currentAccountId) {
-                alert("이름을 변경할 대상을 먼저 선택해주세요.");
-                return;
-            }
-            const acc = accounts.find(a => a.id === currentAccountId);
-            if(!acc) return;
-
-            const newName = prompt("변경할 계좌 또는 카드명을 입력하세요.", acc.name);
-            if(newName && newName.trim() && newName.trim() !== acc.name) {
-                acc.name = newName.trim();
-                acc.lastModified = Date.now();
-                
-                const tx = db.transaction('accounts', 'readwrite');
-                tx.objectStore('accounts').put(acc);
-                tx.oncomplete = () => {
-                    updateSelectBoxes();
-                    updateUI();
-                };
-            }
-        }
-
-        function confirmDeleteAccount() {
-            if(!currentAccountId) return;
-            showModal(
-                "선택한 내용을 삭제합니다. 삭제하기 전 저장하시겠습니까?",
-                [
-                    { text: "save", color: "#2ecc71", action: () => { exportJSON(() => deleteCurrentAccount()); } },
-                    { text: "그대로 삭제", color: "var(--red)", action: () => { deleteCurrentAccount(); } },
-                    { text: "취소", color: "var(--text)", action: closeModal }
-                ]
-            );
-        }
-
-        function deleteCurrentAccount() {
-            const tx = db.transaction(['accounts', 'transactions'], 'readwrite');
-            tx.objectStore('accounts').delete(currentAccountId);
-            
-            const trStore = tx.objectStore('transactions');
-            const relatedTrs = transactions.filter(t => t.accountId === currentAccountId);
-            relatedTrs.forEach(t => trStore.delete(t.id));
-
-            tx.oncomplete = () => {
-                accounts = accounts.filter(a => a.id !== currentAccountId);
-                transactions = transactions.filter(t => t.accountId !== currentAccountId);
-                currentAccountId = accounts.length > 0 ? accounts[0].id : null;
-                updateSelectBoxes();
-                cancelEditing();
-                updateUI();
-                closeModal();
-            };
-        }
-
-        function updateSelectBoxes() {
-            const sel1 = document.getElementById('targetSelect1');
-            const sel2 = document.getElementById('targetSelect2');
-            sel1.innerHTML = '';
-            sel2.innerHTML = '';
-            
-            accounts.forEach(a => {
-                const opt = `<option value="${a.id}">${a.name}</option>`;
-                sel1.innerHTML += opt;
-                sel2.innerHTML += opt;
-            });
-
-            if(currentAccountId) {
-                sel1.value = currentAccountId;
-                sel2.value = currentAccountId;
-            }
-        }
-
-        function calculateBalance(accId) {
-            let trs = transactions.filter(t => t.accountId === accId);
-            trs.sort((a, b) => a.datetime.localeCompare(b.datetime));
-            
-            let bal = 0;
-            trs.forEach(t => {
-                if(t.type === 'set') bal = t.amount;
-                else if(t.type === 'deposit') bal += t.amount;
-                else if(t.type === 'expense') bal -= t.amount;
-            });
-            return bal;
-        }
-
-        function updateUI() {
-            if(!currentAccountId) {
-                document.getElementById('currentBalanceDisplay').innerText = "0";
-                return;
-            }
-            const bal = calculateBalance(currentAccountId);
-            document.getElementById('currentBalanceDisplay').innerText = bal.toLocaleString();
-        }
-
-        function formatNumber(input) {
-            let val = input.value.replace(/,/g, '').replace(/\D/g, '');
-            input.value = val ? Number(val).toLocaleString() : '';
-        }
-
-        function updateAccountModified(id) {
-            const acc = accounts.find(a => a.id === id);
-            if(acc) {
-                acc.lastModified = Date.now();
-                const tx = db.transaction('accounts', 'readwrite');
-                tx.objectStore('accounts').put(acc);
-            }
-        }
-
-        function handleTransactionClick(type) {
-            if(!currentAccountId) { alert("계좌를 먼저 생성해주세요."); return; }
-            
-            const d = document.getElementById('inputDate').value;
-            const t = document.getElementById('inputTime').value;
-            const amtStr = document.getElementById('inputAmount').value.replace(/,/g, '');
-            
-            if(!d || !t || !amtStr) {
-                alert("날짜, 시간, 금액 등 비어있는 항목을 입력해주세요.");
-                return;
-            }
-
-            if(type === 'set') {
-                showModal(
-                    "입력된 금액으로 잔액을 수정합니까?",
-                    [
-                        { text: "확인", color: "var(--primary)", action: () => { executeTransaction('set'); closeModal(); } },
-                        { text: "취소", color: "var(--text)", action: closeModal }
-                    ]
-                );
-            } else if (editingTransactionId && (type === 'deposit' || type === 'expense')) {
-                showModal(
-                    "입력한 내용으로 수정합니까?",
-                    [
-                        { text: "확인", color: "var(--primary)", action: () => { executeTransaction(type); closeModal(); } },
-                        { text: "취소", color: "var(--text)", action: closeModal }
-                    ]
-                );
-            } else {
-                executeTransaction(type);
-            }
-        }
-
-        function executeTransaction(type) {
-            const d = document.getElementById('inputDate').value;
-            const t = document.getElementById('inputTime').value;
-            const amount = Number(document.getElementById('inputAmount').value.replace(/,/g, ''));
-            const memo = document.getElementById('inputMemo').value.trim();
-            const datetime = d + " " + t;
-
-            const tx = db.transaction('transactions', 'readwrite');
-            const store = tx.objectStore('transactions');
-
-            if (editingTransactionId) {
-                const idx = transactions.findIndex(tr => tr.id === editingTransactionId);
-                if(idx !== -1) {
-                    transactions[idx].type = type;
-                    transactions[idx].amount = amount;
-                    transactions[idx].memo = memo;
-                    transactions[idx].date = d;
-                    transactions[idx].time = t;
-                    transactions[idx].datetime = datetime;
-
-                    store.put(transactions[idx]);
-                    tx.oncomplete = () => {
-                        finalizeTransaction();
-                    };
-                }
-            } else {
-                const tr = {
-                    id: Date.now().toString(),
-                    accountId: currentAccountId,
-                    type: type,
-                    amount: amount,
-                    memo: memo,
-                    datetime: datetime,
-                    date: d,
-                    time: t
-                };
-
-                store.add(tr);
-                tx.oncomplete = () => {
-                    transactions.push(tr);
-                    finalizeTransaction();
-                };
-            }
-        }
-
-        function finalizeTransaction() {
-            updateAccountModified(currentAccountId);
-            updateUI();
-            
-            document.getElementById('inputAmount').value = '';
-            document.getElementById('inputMemo').value = '';
-            cancelEditing();
-        }
-
-        function editSelectedHistory() {
-            const selectedRadio = document.querySelector('input[name="historySelect"]:checked');
-            if(!selectedRadio) {
-                alert("수정할 내역을 선택해주세요.");
-                return;
-            }
-
-            const trId = selectedRadio.value;
-            const tr = transactions.find(t => t.id === trId);
-            if(!tr) return;
-
-            editingTransactionId = tr.id;
-            
-            document.getElementById('inputDate').value = tr.date;
-            document.getElementById('inputTime').value = tr.time;
-            document.getElementById('inputAmount').value = tr.amount.toLocaleString();
-            document.getElementById('inputMemo').value = tr.memo || '';
-
-            const dateLabel = document.getElementById('dateLabel');
-            dateLabel.innerText = "Date(수정 중)";
-            dateLabel.classList.add('text-editing');
-
-            const amountLabel = document.getElementById('amountLabel');
-            let typeText = "";
-            if (tr.type === 'deposit') typeText = "(입금 내역)";
-            else if (tr.type === 'expense') typeText = "(지출 내역)";
-            else if (tr.type === 'set') typeText = "(잔액수정 내역)";
-            
-            amountLabel.innerText = `금액${typeText}`;
-            amountLabel.classList.add('text-editing');
-
-            document.getElementById('btnCancelEdit').style.display = 'block';
-            document.getElementById('btnDeleteHistory').style.display = 'block';
-
-            switchTab('screen1');
-        }
-
-        function cancelEditing() {
-            editingTransactionId = null;
-            
-            const dateLabel = document.getElementById('dateLabel');
-            dateLabel.innerText = "Date";
-            dateLabel.classList.remove('text-editing');
-
-            const amountLabel = document.getElementById('amountLabel');
-            amountLabel.innerText = "금액";
-            amountLabel.classList.remove('text-editing');
-
-            document.getElementById('btnCancelEdit').style.display = 'none';
-            document.getElementById('btnDeleteHistory').style.display = 'none';
-
-            document.getElementById('inputAmount').value = '';
-            document.getElementById('inputMemo').value = '';
-        }
-
-        function cancelEditingAndReturn() {
-            cancelEditing();
-            switchTab('screen2');
-        }
-
-        function confirmDeleteHistory() {
-            if(!editingTransactionId) return;
-            showModal(
-                "내역을 삭제합니까?",
-                [
-                    { text: "확인", color: "var(--red)", action: () => { deleteEditingHistory(); closeModal(); } },
-                    { text: "취소", color: "var(--text)", action: closeModal }
-                ]
-            );
-        }
-
-        function deleteEditingHistory() {
-            if(!editingTransactionId) return;
-            const tx = db.transaction('transactions', 'readwrite');
-            const store = tx.objectStore('transactions');
-            store.delete(editingTransactionId);
-
-            tx.oncomplete = () => {
-                transactions = transactions.filter(t => t.id !== editingTransactionId);
-                finalizeTransaction();
-            };
-        }
-
-        function renderHistory() {
-            if(!currentAccountId) return;
-            const bal = calculateBalance(currentAccountId);
-            document.getElementById('historyBalanceTitle').innerText = `현재잔액: ${bal.toLocaleString()}`;
-
-            let trs = transactions.filter(t => t.accountId === currentAccountId);
-            trs.sort((a, b) => b.datetime.localeCompare(a.datetime));
-
-            const list = document.getElementById('historyList');
-            list.innerHTML = '';
-
-            trs.forEach(t => {
-                let sign = '';
-                let colorClass = '';
-                if(t.type === 'deposit') { sign = '+'; colorClass = 'text-red'; }
-                else if(t.type === 'expense') { sign = '-'; colorClass = 'text-blue'; }
-                else { sign = '잔액수정: '; colorClass = ''; }
-
-                list.innerHTML += `
-                    <div class="history-item">
-                        <label class="history-item-top">
-                            <input type="radio" name="historySelect" value="${t.id}">
-                            <span>${t.date} ${t.time}</span>
-                        </label>
-                        <div class="history-item-bottom">
-                            <span style="flex:1;">${t.memo || ''}</span>
-                            <span class="${colorClass}">${sign}${t.amount.toLocaleString()}</span>
-                        </div>
-                    </div>
-                `;
-            });
-        }
-
-        function confirmClearHistory() {
-            if(!currentAccountId) return;
-            showModal(
-                "내역을 삭제합니까?",
-                [
-                    { text: "삭제", color: "var(--red)", action: clearHistory },
-                    { text: "취소", color: "var(--text)", action: closeModal }
-                ]
-            );
-        }
-
-        function clearHistory() {
-            const bal = calculateBalance(currentAccountId);
-            const now = new Date();
-            const d = now.toISOString().split('T')[0];
-            const t = now.toTimeString().slice(0,5);
-
-            const keepTr = {
-                id: Date.now().toString(),
-                accountId: currentAccountId,
-                type: 'set',
-                amount: bal,
-                memo: '내역정리 후 잔액이월',
-                datetime: d + " " + t,
-                date: d,
-                time: t
-            };
-
-            const tx = db.transaction('transactions', 'readwrite');
-            const store = tx.objectStore('transactions');
-            
-            const related = transactions.filter(tr => tr.accountId === currentAccountId);
-            related.forEach(tr => store.delete(tr.id));
-            store.add(keepTr);
-
-            tx.oncomplete = () => {
-                transactions = transactions.filter(tr => tr.accountId !== currentAccountId);
-                transactions.push(keepTr);
-                renderHistory();
-                closeModal();
-            };
-        }
-
-        function exportJSON(callback) {
-            const data = {
-                accounts: accounts,
-                transactions: transactions
-            };
-            const jsonStr = JSON.stringify(data, null, 2);
-            const blob = new Blob([jsonStr], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            
-            const now = new Date();
-            const yyyy = now.getFullYear();
-            const mm = String(now.getMonth() + 1).padStart(2, '0');
-            const dd = String(now.getDate()).padStart(2, '0');
-            const hh = String(now.getHours()).padStart(2, '0');
-            const min = String(now.getMinutes()).padStart(2, '0');
-            
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `GaGe_file_${yyyy}${mm}${dd}_${hh}${min}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            
-            if(callback && typeof callback === 'function') {
-                setTimeout(callback, 500);
-            }
-        }
-
-        function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if(!file) return;
-
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                try {
-                    pendingFileContent = JSON.parse(e.target.result);
-                    event.target.value = ''; 
-                    
-                    showModal(
-                        "선택한 파일로 내역을 대체합니다. 불러오겠습니까?",
-                        [
-                            { text: "save", color: "#2ecc71", action: () => { exportJSON(() => loadFileContent()); } },
-                            { text: "불러오기", color: "var(--primary)", action: loadFileContent },
-                            { text: "취소", color: "var(--text)", action: () => { pendingFileContent = null; closeModal(); } }
-                        ]
-                    );
-                } catch(err) {
-                    alert("잘못된 파일 형식입니다.");
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        function loadFileContent() {
-            if(!pendingFileContent || !pendingFileContent.accounts) {
-                alert("유효하지 않은 백업 파일입니다.");
-                closeModal();
-                return;
-            }
-
-            const tx = db.transaction(['accounts', 'transactions'], 'readwrite');
-            const accStore = tx.objectStore('accounts');
-            const trStore = tx.objectStore('transactions');
-
-            // 기존 데이터를 깨끗하게 비운 뒤 새로운 데이터로 채웁니다.
-            accStore.clear();
-            trStore.clear();
-
-            if (pendingFileContent.accounts) {
-                pendingFileContent.accounts.forEach(a => accStore.add(a));
-            }
-            if (pendingFileContent.transactions) {
-                pendingFileContent.transactions.forEach(t => trStore.add(t));
-            }
-
-            tx.oncomplete = () => {
-                loadDataFromDB();
-                closeModal();
-                pendingFileContent = null;
-            };
-
-            tx.onerror = (err) => {
-                console.error("File load error:", err);
-                alert("파일을 불러오는 중 오류가 발생했습니다.");
-                closeModal();
-            };
-        }
-
-        function exportPDF() {
-            if(!currentAccountId) return;
-            const accName = accounts.find(a => a.id === currentAccountId).name;
-            const element = document.createElement('div');
-            element.style.padding = '20px';
-            element.style.fontFamily = "'Malgun Gothic', sans-serif";
-            
-            let html = `<h2>${accName} 내역</h2>`;
-            html += `<h3 style="margin-bottom:20px;">${document.getElementById('historyBalanceTitle').innerText}</h3>`;
-            html += `<table style="width:100%; border-collapse: collapse; text-align:left;">
-                        <tr style="border-bottom: 2px solid #333; background:#eee;">
-                            <th style="padding:8px;">날짜/시간</th>
-                            <th style="padding:8px;">내용</th>
-                            <th style="padding:8px; text-align:right;">금액</th>
-                        </tr>`;
-            
-            let trs = transactions.filter(t => t.accountId === currentAccountId);
-            trs.sort((a, b) => b.datetime.localeCompare(a.datetime));
-
-            trs.forEach(t => {
-                let sign = t.type === 'deposit' ? '+' : (t.type === 'expense' ? '-' : '');
-                let color = t.type === 'deposit' ? '#e74c3c' : (t.type === 'expense' ? '#3498db' : '#333');
-                html += `
-                    <tr style="border-bottom: 1px solid #ddd;">
-                        <td style="padding:8px; font-size:12px;">${t.date} ${t.time}</td>
-                        <td style="padding:8px;">${t.memo || ''}</td>
-                        <td style="padding:8px; text-align:right; color:${color}; font-weight:bold;">${sign}${t.amount.toLocaleString()}</td>
-                    </tr>
-                `;
-            });
-            html += `</table>`;
-            element.innerHTML = html;
-
-            const opt = {
-                margin:       10,
-                filename:     `GaGeRoid_${accName}_${new Date().toISOString().split('T')[0]}.pdf`,
-                image:        { type: 'jpeg', quality: 0.98 },
-                html2canvas:  { scale: 2 },
-                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-
-            html2pdf().set(opt).from(element).save();
-        }
-
-        function showModal(text, buttons) {
-            document.getElementById('modalText').innerText = text;
-            const btnContainer = document.getElementById('modalBtns');
-            btnContainer.innerHTML = '';
-            
-            buttons.forEach(btn => {
-                const b = document.createElement('button');
-                b.className = 'modal-btn';
-                b.style.backgroundColor = btn.color;
-                b.innerText = btn.text;
-                b.onclick = btn.action;
-                btnContainer.appendChild(b);
-            });
-            
-            document.getElementById('customModal').style.display = 'flex';
-        }
-
-        function closeModal() {
-            document.getElementById('customModal').style.display = 'none';
-        }
-
-    </script>
+<header>
+<button id="menuToggle" class="icon" aria-label="메뉴 열기" aria-controls="drawer" aria-expanded="false">☰</button><strong>GaGeRoid</strong><span id="pageTitle">금액입력</span>
+</header>
+<div id="shade"></div>
+<nav id="drawer" aria-label="메뉴" inert>
+<div class="drawer-title">GaGeRoid <button id="menuClose" class="plain icon" aria-label="메뉴 닫기">×</button></div>
+<button class="nav active" data-page="entry">금액입력</button><button class="nav" data-page="history">내역</button><button class="nav" data-page="overview">현황</button><button class="nav" data-page="simulator">이체시뮬레이터</button><button class="nav" data-page="expenses">예정지출</button>
+<hr>
+<button class="nav" id="saveBtn">JSON 저장</button><button class="nav" id="loadBtn">JSON 불러오기</button>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<hr>
+<button class="nav" id="installBtn" hidden>앱 설치</button><button class="nav" id="fullBtn">전체화면</button>
+</nav>
+<main id="main">
+<section id="entry" class="screen active"><div class="entry-width">
+<div class="card"><label for="entryAccount">대상</label><div class="row"><select id="entryAccount" class="grow"></select><button id="addAccount" aria-label="계좌 등록">+</button><button id="renameAccount" class="gray small">이름 변경</button><button id="deleteAccount" class="danger small" aria-label="계좌 삭제">삭제</button></div></div>
+<div class="card"><label>잔액</label><div class="balance" id="currentBalance">0</div></div>
+<div class="card">
+<div class="grid2 field"><div><label for="txDate" id="dateLabel">Date</label><input id="txDate" type="date"></div><div><label for="txTime">Time</label><input type="time" id="txTime"></div></div>
+<div class="field"><label for="txAmount" id="amountLabel">금액</label><input id="txAmount" class="money" inputmode="numeric" placeholder="금액 입력" autocomplete="off"></div>
+<div class="field"><div class="row between"><label for="txMemo">내용</label><div id="txEditActions" class="row" hidden><button class="small gray" id="cancelTx">수정취소</button><button class="small danger" id="deleteTx">삭제</button></div></div><input id="txMemo" placeholder="사용내역 입력" autocomplete="off"></div>
+<div class="actions"><button data-tx="set" class="gray">잔액수정</button><button data-tx="deposit" class="deposit">입금</button><button data-tx="expense" class="expense">지출</button></div>
+</div></div></section>
+<section id="history" class="screen"><div class="card"><label for="historyAccount">대상</label><select id="historyAccount"></select></div><div class="card"><h2 id="historyBalance">현재잔액: 0</h2><hr class="sep"><div id="historyList"></div></div><div class="actions"><button id="editHistory">수정</button><button class="danger" id="clearHistory">내역정리</button></div></section>
+<section id="overview" class="screen"><div class="card tablecard"><div class="row between table-title"><h2>계좌별 현황 <span class="muted" id="accountCount"></span></h2><button class="plain small" id="toggleSettings">⚙ 설정</button></div><div id="settingsPanel" hidden></div><div class="table-scroll" tabindex="0" aria-label="계좌별 현황표"><table class="overview-table"><thead><tr><th class="fixed1">순번</th><th class="fixed2">계좌 별칭 / 용도</th><th>현재 잔액</th><th>입출금 합산</th><th>중간 잔액</th><th>예정 지출액</th><th>최종 예상 잔액</th></tr></thead><tbody id="overviewRows"></tbody><tfoot id="overviewTotal"></tfoot></table></div><p class="muted" style="padding:0 5px">좌우로 스크롤하여 전체 항목 확인 · 단위: 원</p></div></section>
+<section id="simulator" class="screen"><div class="card" id="shortageCard"><div class="row between"><h2>계좌별 자금 부족 현황</h2><span class="muted" id="shortageCount"></span></div><hr class="sep"><div id="shortageList"></div></div>
+<div class="card"><div class="row between"><h2>이체 계획 입력</h2><span class="muted" id="moveEditLabel"></span></div><div class="grid2 field" style="margin-top:12px"><div><label for="fromAccount">출금 계좌</label><select id="fromAccount"></select></div><div><label for="toAccount">입금 대상</label><select id="toAccount"></select></div></div><p class="muted" id="sourceExpected"></p><label for="moveAmount">이체 금액 (원)</label><div class="row"><input class="money grow" id="moveAmount" inputmode="numeric" placeholder="금액 입력" autocomplete="off"><button id="applyMove">반영</button><button class="gray small" id="cancelMove" hidden>취소</button></div><hr class="sep"><div class="row between"><h2>시뮬레이션 내역 <span class="muted" id="moveCount"></span></h2><button id="clearMoves" class="plain small" style="color:var(--red)">일괄 삭제</button></div><div class="transfer-history" id="moveList"></div><p class="muted">실제 거래 내역에는 반영되지 않습니다.</p></div><button class="outline" data-page="overview" style="width:100%">종합 현황 확인</button></section>
+<section id="expenses" class="screen"><div class="card"><div class="row between"><div><label id="expenseTotalLabel">예정 지출 합계</label><div id="expenseTotal" style="font-size:23px;font-weight:750">0원</div></div><button id="addExpense">+ 행 추가</button></div><div class="row" style="margin-top:12px"><select id="expenseFilter" class="grow" aria-label="계좌 필터"></select><select id="expenseSort" class="grow" aria-label="정렬"><option value="account">계좌별 정렬</option><option value="day">출금일별 정렬</option></select></div></div><div class="card tablecard"><div class="table-scroll"><table style="min-width:490px"><thead><tr><th class="left">계좌 별칭</th><th class="left">지출 항목</th><th>출금일</th><th>금액</th><th>관리</th></tr></thead><tbody id="expenseRows"></tbody></table></div></div><p class="muted">출금일은 매월 1~31일로 관리합니다.</p></section>
+</main>
+<footer><span>제작: yomaLapin · Ver: 202612-001</span><span id="saveStatus" role="status" aria-live="polite">데이터 불러오는 중</span></footer>
+<dialog id="dialog"><h2 id="dialogTitle"></h2><div id="dialogText"></div><div id="dialogFields"></div><div class="dialog-actions" id="dialogActions"></div></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+// 기존 GaGeRoidDB v1의 accounts/transactions와 keyPath를 그대로 유지한다.
+const DB_NAME='GaGeRoidDB', DB_VERSION=2, OUTSIDE='__gageroid_external__';
+const STORES=['accounts','transactions','plannedExpenses','simulatedTransfers'];
+const NAMES={entry:'금액입력',history:'내역',overview:'현황',simulator:'이체시뮬레이터',expenses:'예정지출'};
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString('ko-KR');
+const signed=n=>(n>0?'+':'')+fmt(n);
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(cls)n.className=cls;return n};
+const idNew=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const validId=v=>typeof v==='string'&&v.length>0&&v.length<=256;
+const validInt=v=>typeof v==='number'&&Number.isSafeInteger(v);
+const validMoney=v=>validInt(v)&&v>=0;
+const validDay=v=>validInt(v)&&v>=1&&v<=31;
+const str=v=>typeof v==='string';
+const asMoney=(s,allowNegative=false)=>{const v=String(s).trim().replace(/,/g,'');if(!(allowNegative?/^-?\d+$/:/^\d+$/).test(v))return null;const n=Number(v);return Number.isSafeInteger(n)?n:null};
+const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const localTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const dateValid=d=>{if(!str(d)||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const x=new Date(d+'T00:00:00Z');return !isNaN(x)&&x.toISOString().slice(0,10)===d};
+const timeValid=t=>str(t)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+let db=null, state={accounts:[],transactions:[],plannedExpenses:[],simulatedTransfers:[]}, currentAccountId=null, currentPage='entry';
+let editingTx=null, editingMove=null, settingsOpen=false, pending=0, queue=Promise.resolve(), blocked=false, isReady=false, toastTimer;
+function status(s,error=false){$('saveStatus').textContent=s;$('saveStatus').classList.toggle('error',error)}
+function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3000)}
+function reportError(err){console.error(err);status('저장/처리 실패',true);toast('처리를 완료하지 못했습니다. '+(err?.message||''))}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;for(const name of STORES){if(!d.objectStoreNames.contains(name))d.createObjectStore(name,{keyPath:'id'})}const store=req.transaction.objectStore('accounts'),all=store.getAll();all.onsuccess=()=>{const records=all.result.sort((a,b)=>(b.lastModified||0)-(a.lastModified||0)||a.id.localeCompare(b.id));records.forEach((a,i)=>{if(!validInt(a.order)||a.order<1||!str(a.purpose))store.put({...a,order:validInt(a.order)&&a.order>0?a.order:i+1,purpose:str(a.purpose)?a.purpose:''})})}};req.onblocked=()=>{blocked=true;status('다른 가계로이드 창을 닫아 주세요',true)};req.onerror=()=>reject(req.error);req.onsuccess=()=>{blocked=false;resolve(req.result)}})}
+function readAll(){return new Promise((resolve,reject)=>{let result={};const tx=db.transaction(STORES,'readonly');for(const name of STORES){const r=tx.objectStore(name).getAll();r.onsuccess=()=>{result[name]=r.result}}tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(tx.error||new Error('읽기 실패'))})}
+function transact(stores,fn){return new Promise((resolve,reject)=>{let tx;try{tx=db.transaction(stores,'readwrite');tx.oncomplete=resolve;tx.onerror=()=>{};tx.onabort=()=>reject(tx.error||new Error('저장 실패'));fn(tx)}catch(e){if(tx){try{tx.abort()}catch{}}reject(e)}})}
+function mutate(stores,fn,after){if(!isReady||blocked)return Promise.resolve(false);pending++;status('저장 중…');const job=queue.then(async()=>{let committed=false;try{await transact(stores,fn);committed=true;state=await readAll();if(!state.accounts.some(a=>a.id===currentAccountId))currentAccountId=recentAccounts()[0]?.id||null;if(after)after();renderCurrent();return true}catch(e){if(committed){console.error(e);status('저장 후 화면 갱신 실패',true);toast('저장은 완료되었지만 화면을 갱신하지 못했습니다. 앱을 다시 실행하세요.')}else reportError(e);return false}finally{pending--;if(!pending&&!$('saveStatus').classList.contains('error'))status('저장 완료')}});queue=job.catch(()=>{});return job}
+function recentAccounts(){return [...state.accounts].sort((a,b)=>(b.lastModified||0)-(a.lastModified||0)||a.id.localeCompare(b.id))}
+function orderedAccounts(){const initial=recentAccounts();return initial.map((a,i)=>({...a,displayOrder:validInt(a.order)&&a.order>0?a.order:i+1})).sort((a,b)=>a.displayOrder-b.displayOrder||a.id.localeCompare(b.id))}
+function account(id){return state.accounts.find(a=>a.id===id)}
+function nameOf(id){return id===OUTSIDE?'외부 자금':account(id)?.name||'(삭제된 계좌)'}
+function txCompare(a,b){return a.datetime.localeCompare(b.datetime)||(a.createdAt||0)-(b.createdAt||0)||a.id.localeCompare(b.id)}
+function calculateBalance(id){let b=0;for(const t of state.transactions.filter(t=>t.accountId===id).sort(txCompare)){if(t.type==='set')b=t.amount;else if(t.type==='deposit')b+=t.amount;else if(t.type==='expense')b-=t.amount}return b}
+function calculateRows(){const nets=new Map(),expenses=new Map();for(const m of state.simulatedTransfers){if(m.from!==OUTSIDE)nets.set(m.from,(nets.get(m.from)||0)-m.amount);if(m.to!==OUTSIDE)nets.set(m.to,(nets.get(m.to)||0)+m.amount)}for(const e of state.plannedExpenses)expenses.set(e.accountId,(expenses.get(e.accountId)||0)+e.amount);return orderedAccounts().map(a=>{const balance=calculateBalance(a.id),net=nets.get(a.id)||0,due=expenses.get(a.id)||0,mid=balance+net;return {...a,balance,net,mid,due,final:mid-due}})}
+function fillSelect(el,items,value){el.replaceChildren();for(const item of items){const o=make('option',item.label);o.value=item.value;el.append(o)}if(items.some(i=>i.value===value))el.value=value;else if(items.length)el.value=items[0].value}
+function accountOptions(ordered=false){return (ordered?orderedAccounts():recentAccounts()).map(a=>({value:a.id,label:a.name}))}
+function updateAccountSelects(){const options=accountOptions();fillSelect($('entryAccount'),options,currentAccountId);fillSelect($('historyAccount'),options,currentAccountId)}
+function setDefaultDateTime(){$('txDate').value=localDate();$('txTime').value=localTime()}
+function openDrawer(){$('drawer').inert=false;$('drawer').classList.add('open');$('shade').classList.add('open');$('menuToggle').setAttribute('aria-expanded','true');$('menuClose').focus()}
+function closeDrawer(){$('drawer').classList.remove('open');$('shade').classList.remove('open');$('drawer').inert=true;$('menuToggle').setAttribute('aria-expanded','false')}
+function page(p){if(!NAMES[p])return;closeDrawer();currentPage=p;for(const s of document.querySelectorAll('.screen'))s.classList.toggle('active',s.id===p);for(const b of document.querySelectorAll('#drawer [data-page]'))b.classList.toggle('active',b.dataset.page===p);$('pageTitle').textContent=NAMES[p];$('main').scrollTop=0;renderCurrent()}
+function renderCurrent(){updateAccountSelects();if(currentPage==='entry')renderEntry();else if(currentPage==='history')renderHistory();else if(currentPage==='overview')renderOverview();else if(currentPage==='simulator')renderSimulator();else if(currentPage==='expenses')renderExpenses()}
+function modal(title,message,fields=[],buttons=[]){return new Promise(resolve=>{const d=$('dialog');$('dialogTitle').textContent=title;$('dialogText').textContent=message;$('dialogFields').replaceChildren();for(const f of fields)$('dialogFields').append(f);$('dialogActions').replaceChildren();let settled=false;const finish=v=>{if(settled)return;settled=true;d.close();resolve(v)};d.oncancel=e=>{e.preventDefault();finish(null)};for(const b of buttons){const btn=make('button',b.text,b.cls||'');btn.type='button';btn.onclick=()=>{try{let v=b.get?b.get():b.value;if(v!==undefined)finish(v)}catch(e){$('dialogText').textContent=e.message}};$('dialogActions').append(btn)};d.showModal()})}
+const confirmAction=(title,message,action='확인')=>modal(title,message,[],[{text:'취소',cls:'outline',value:false},{text:action,cls:'danger',value:true}]);
+function field(label,element){const wrap=make('div',undefined,'field');const l=make('label',label);element.id='field-'+idNew();l.htmlFor=element.id;wrap.append(l,element);return wrap}
+function textInput(value='',placeholder=''){const i=make('input');i.value=value;i.placeholder=placeholder;return i}
+function formMoney(el){el.inputMode='numeric';el.classList.add('money');el.addEventListener('input',()=>{const raw=el.value.replace(/,/g,'');if(!/^-?\d*$/.test(raw)||raw===''||raw==='-')return;const pos=el.selectionStart??el.value.length,cnt=el.value.slice(0,pos).replace(/,/g,'').length;const n=asMoney(raw,true);if(n===null)return;const v=fmt(n);if(v!==el.value){el.value=v;let i=0,k=0;while(i<v.length&&k<cnt){if(v[i]!==',')k++;i++}try{el.setSelectionRange(i,i)}catch{}}});el.addEventListener('blur',()=>{const n=asMoney(el.value,true);if(n!==null)el.value=fmt(n)})}
+async function changeTarget(id){if(!account(id))return;currentAccountId=id;cancelEditTx();renderCurrent();const a=account(id);await mutate(['accounts'],t=>{const st=t.objectStore('accounts'),r=st.get(a.id);r.onsuccess=()=>{if(r.result)st.put({...r.result,lastModified:Date.now()})}})}
+function renderEntry(){$('currentBalance').textContent=fmt(currentAccountId?calculateBalance(currentAccountId):0);for(const b of document.querySelectorAll('[data-tx],#renameAccount,#deleteAccount'))b.disabled=!currentAccountId||!isReady;$('addAccount').disabled=!isReady}
+async function createAccount(){const input=textInput('','새로운 계좌 또는 카드명');const val=await modal('계좌 등록','',[field('계좌 별칭',input)],[{text:'취소',cls:'outline',value:null},{text:'등록',get:()=>{if(!input.value.trim())throw new Error('계좌 별칭을 입력하세요.');return input.value.trim()}}]);if(!val)return;const newId=idNew(),order=Math.max(0,...orderedAccounts().map(a=>a.displayOrder))+1;await mutate(['accounts'],t=>t.objectStore('accounts').add({id:newId,name:val,lastModified:Date.now(),purpose:'',order}),()=>{currentAccountId=newId;cancelEditTx()})}
+async function renameAccount(){const a=account(currentAccountId);if(!a)return;const input=textInput(a.name);const val=await modal('계좌 이름 변경','',[field('계좌 별칭',input)],[{text:'취소',cls:'outline',value:null},{text:'변경',get:()=>{if(!input.value.trim())throw new Error('계좌 별칭을 입력하세요.');return input.value.trim()}}]);if(val&&val!==a.name)await mutate(['accounts'],t=>t.objectStore('accounts').put({...account(a.id),name:val,lastModified:Date.now()}))}
+async function deleteAccount(){const a=account(currentAccountId);if(!a)return;const tr=state.transactions.filter(x=>x.accountId===a.id),e=state.plannedExpenses.filter(x=>x.accountId===a.id),m=state.simulatedTransfers.filter(x=>x.from===a.id||x.to===a.id);const choice=await modal('계좌 삭제',a.name+' 및 연결된 거래 '+tr.length+'건, 예정지출 '+e.length+'건, 이체 계획 '+m.length+'건을 삭제합니다.',[],[{text:'취소',cls:'outline',value:null},{text:'백업 후 삭제',cls:'gray',value:'backup'},{text:'삭제',cls:'danger',value:'delete'}]);if(!choice)return;if(choice==='backup'&&!await exportJSON())return;await mutate(STORES,t=>{t.objectStore('accounts').delete(a.id);for(const x of tr)t.objectStore('transactions').delete(x.id);for(const x of e)t.objectStore('plannedExpenses').delete(x.id);for(const x of m)t.objectStore('simulatedTransfers').delete(x.id)},()=>{cancelEditTx();resetMove()})}
+function cancelEditTx(){editingTx=null;$('txEditActions').hidden=true;$('dateLabel').textContent='Date';$('amountLabel').textContent='금액';$('txAmount').value='';$('txMemo').value=''}
+async function recordTx(type){if(pending){toast('저장 중입니다. 잠시 후 다시 입력하세요.');return}const a=account(currentAccountId);if(!a)return;const d=$('txDate').value,t=$('txTime').value,amount=asMoney($('txAmount').value,type==='set');if(!dateValid(d)||!timeValid(t)||amount===null||type!=='set'&&amount<0){toast('날짜, 시간, 금액을 확인하세요.');return}const old=editingTx?state.transactions.find(x=>x.id===editingTx):null;if(editingTx&&!old){cancelEditTx();return}if((type==='set'||old)&&!await confirmAction('거래 확인',type==='set'?'입력 금액으로 잔액을 수정합니까?':'입력한 내용으로 거래를 수정합니까?'))return;const record={id:old?.id||idNew(),accountId:a.id,type,amount,memo:$('txMemo').value.trim(),date:d,time:t,datetime:d+' '+t,createdAt:old?.createdAt||Date.now()};await mutate(['accounts','transactions'],tx=>{tx.objectStore('transactions').put(record);tx.objectStore('accounts').put({...account(a.id),lastModified:Date.now()})},()=>cancelEditTx())}
+function renderHistory(){const b=$('historyList');b.replaceChildren();$('historyBalance').textContent='현재잔액: '+fmt(currentAccountId?calculateBalance(currentAccountId):0);const rows=state.transactions.filter(t=>t.accountId===currentAccountId).sort((a,b)=>txCompare(b,a));$('editHistory').disabled=!rows.length;$('clearHistory').disabled=!rows.length;if(!rows.length)b.append(make('div','등록 내역 없음','empty'));for(const t of rows){const item=make('label',undefined,'history-row');const radio=make('input');radio.type='radio';radio.name='historySelect';radio.value=t.id;const text=make('div',undefined,'grow');text.append(make('div',t.date+' '+t.time,'muted'),make('div',t.memo||'','memo'));const amt=make('div',(t.type==='set'?'잔액수정: ':t.type==='deposit'?'+':'-')+fmt(t.amount),'amt '+(t.type==='deposit'?'pos':t.type==='expense'?'out':''));item.append(radio,text,amt);b.append(item)}}
+function editHistory(){const r=document.querySelector('input[name=historySelect]:checked');if(!r){toast('수정할 내역을 선택하세요.');return}const t=state.transactions.find(t=>t.id===r.value);if(!t)return;editingTx=t.id;$('txDate').value=t.date;$('txTime').value=t.time;$('txAmount').value=fmt(t.amount);$('txMemo').value=t.memo||'';$('dateLabel').textContent='Date (수정 중)';$('amountLabel').textContent='금액 ('+({set:'잔액수정',deposit:'입금',expense:'지출'}[t.type])+')';$('txEditActions').hidden=false;page('entry')}
+async function deleteTx(){const id=editingTx;if(!id||!await confirmAction('내역 삭제','선택한 거래를 삭제합니까?','삭제'))return;await mutate(['transactions'],tx=>tx.objectStore('transactions').delete(id),()=>{cancelEditTx();page('history')})}
+async function clearHistory(){const a=account(currentAccountId);if(!a)return;const old=state.transactions.filter(t=>t.accountId===a.id);if(!old.length||!await confirmAction('내역정리','선택한 계좌의 거래 내역을 정리하고 현재 잔액만 이월합니까?','정리'))return;const d=localDate(),t=localTime(),r={id:idNew(),accountId:a.id,type:'set',amount:calculateBalance(a.id),memo:'내역정리 후 잔액이월',date:d,time:t,datetime:d+' '+t,createdAt:Date.now()};await mutate(['transactions'],tx=>{const s=tx.objectStore('transactions');for(const x of old)s.delete(x.id);s.add(r)})}
+function renderOverview(){const rows=calculateRows(),target=$('overviewRows'),foot=$('overviewTotal');$('accountCount').textContent=rows.length+'개';target.replaceChildren();foot.replaceChildren();for(const a of rows){const tr=make('tr');tr.append(make('td',a.displayOrder,'fixed1'));const td=make('td',undefined,'fixed2');td.append(make('div',a.name,'alias'),make('div',a.purpose||'','purpose'));tr.append(td);for(const [k,v] of [['balance',a.balance],['net',a.net],['mid',a.mid],['due',a.due],['final',a.final]])tr.append(make('td',k==='net'?signed(v):fmt(v),k==='net'?(v>0?'pos':v<0?'out':''):v<0?'neg':''));target.append(tr)}if(!rows.length){const tr=make('tr'),td=make('td','등록된 계좌가 없습니다.','empty');td.colSpan=7;tr.append(td);target.append(tr)}else{const tr=make('tr'),td=make('td','합계','left');td.colSpan=2;tr.append(td);for(const k of ['balance','net','mid','due','final'])tr.append(make('td',fmt(rows.reduce((n,r)=>n+r[k],0))));foot.append(tr)}$('settingsPanel').hidden=!settingsOpen;$('toggleSettings').textContent=settingsOpen?'완료':'⚙ 설정';if(settingsOpen&&!$('settingsPanel').contains(document.activeElement))renderSettings()}
+function renderSettings(){const panel=$('settingsPanel');panel.replaceChildren();for(const a of orderedAccounts()){const wrap=make('div',undefined,'setting'),ord=make('input'),purpose=textInput(a.purpose||'','용도');ord.type='number';ord.min='1';ord.value=a.displayOrder;ord.setAttribute('aria-label',a.name+' 순번');purpose.setAttribute('aria-label',a.name+' 용도');const col=make('div');col.append(make('div',a.name,'muted'),purpose);wrap.append(ord,col);panel.append(wrap);ord.onchange=()=>{const n=Number(ord.value);if(!validInt(n)||n<1){ord.value=a.displayOrder;toast('순번은 양의 정수로 입력하세요.');return}saveAccountField(a.id,'order',n)};purpose.oninput=()=>saveAccountField(a.id,'purpose',purpose.value)}}
+function saveAccountField(id,key,value){return mutate(['accounts'],tx=>{const s=tx.objectStore('accounts'),r=s.get(id);r.onsuccess=()=>{if(r.result)s.put({...r.result,[key]:value})}})}
+function transferOptions(){return [...accountOptions(true),{value:OUTSIDE,label:'외부 자금'}]}
+function resetMove(){editingMove=null;$('moveAmount').value='';$('moveEditLabel').textContent='';$('applyMove').textContent='반영';$('cancelMove').hidden=true}
+function sourceProjection(){const id=$('fromAccount').value;const r=calculateRows().find(x=>x.id===id);$('sourceExpected').textContent=r?'출금 계좌 최종 예상 잔액: '+fmt(r.final)+'원':'';}
+function chooseShortage(a){resetMove();$('toAccount').value=a.id;if($('fromAccount').value===a.id)$('fromAccount').value=transferOptions().find(x=>x.value!==a.id)?.value||OUTSIDE;$('moveAmount').value=fmt(-a.final);sourceProjection();$('moveAmount').focus()}
+function renderSimulator(){const rows=calculateRows(),shortages=rows.filter(a=>a.final<0),list=$('shortageList');list.replaceChildren();$('shortageCount').textContent=shortages.length+'개 계좌';if(!shortages.length)list.append(make('div',rows.length?'✓ 부족한 계좌가 없습니다.':'등록된 계좌가 없습니다.','no-short'));for(const a of shortages){const b=make('button',undefined,'shortage'),left=make('span');left.append(make('span',a.name),make('small','추가 필요 입금액'));b.append(left,make('strong',fmt(-a.final)+'원 ›'));b.onclick=()=>chooseShortage(a);list.append(b)}const opts=transferOptions(),oldFrom=$('fromAccount').value,oldTo=$('toAccount').value;fillSelect($('fromAccount'),opts,oldFrom||opts[0]?.value);fillSelect($('toAccount'),opts,oldTo||opts.find(x=>x.value!==$('fromAccount').value)?.value);sourceProjection();$('applyMove').disabled=!state.accounts.length;$('moveCount').textContent='('+state.simulatedTransfers.length+')';$('clearMoves').disabled=!state.simulatedTransfers.length;const ml=$('moveList');ml.replaceChildren();const moves=[...state.simulatedTransfers].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)||a.id.localeCompare(b.id));if(!moves.length)ml.append(make('div','등록된 내역 없음','empty'));for(const m of moves){const r=make('div',undefined,'move'),route=make('span',nameOf(m.from)+' → '+nameOf(m.to),'route');route.title=route.textContent;const edit=make('button','수정','outline small'),del=make('button','삭제','plain small');del.style.color='var(--red)';edit.onclick=()=>{editingMove=m.id;$('fromAccount').value=m.from;$('toAccount').value=m.to;$('moveAmount').value=fmt(m.amount);$('moveEditLabel').textContent='수정 중';$('applyMove').textContent='수정';$('cancelMove').hidden=false;sourceProjection()};del.onclick=async()=>{if(await confirmAction('계획 삭제','선택한 이체 계획을 삭제합니까?','삭제'))await mutate(['simulatedTransfers'],tx=>tx.objectStore('simulatedTransfers').delete(m.id),()=>{if(editingMove===m.id)resetMove()})};r.append(route,make('span',fmt(m.amount),'move-amount'),edit,del);ml.append(r)}}
+async function applyMove(){if(pending){toast('저장 중입니다. 잠시 후 다시 입력하세요.');return}const from=$('fromAccount').value,to=$('toAccount').value,n=asMoney($('moveAmount').value);if(from===to||!n||(!account(from)&&from!==OUTSIDE)||(!account(to)&&to!==OUTSIDE)){toast('서로 다른 출금·입금 계좌와 양의 금액을 입력하세요.');return}const old=editingMove?state.simulatedTransfers.find(x=>x.id===editingMove):null;const m={id:old?.id||idNew(),from,to,amount:n,createdAt:old?.createdAt||Date.now()};await mutate(['simulatedTransfers'],tx=>tx.objectStore('simulatedTransfers').put(m),()=>resetMove())}
+function expenseOrder(){const order=new Map(orderedAccounts().map((a,i)=>[a.id,i]));const byAccount=(a,b)=>(order.get(a.accountId)??999)-(order.get(b.accountId)??999);return [...state.plannedExpenses].sort((a,b)=>$('expenseSort').value==='day'?a.day-b.day||byAccount(a,b)||a.id.localeCompare(b.id):byAccount(a,b)||a.day-b.day||a.id.localeCompare(b.id))}
+function renderExpenses(){const old=$('expenseFilter').value;fillSelect($('expenseFilter'),[{value:'',label:'전체 계좌'},...accountOptions(true)],old);const selected=$('expenseFilter').value;$('expenseTotalLabel').textContent=selected?'선택 계좌 예정 지출 합계':'예정 지출 합계';const items=expenseOrder().filter(e=>!selected||e.accountId===selected);$('expenseTotal').textContent=fmt(items.reduce((n,e)=>n+e.amount,0))+'원';$('addExpense').disabled=!state.accounts.length;const list=$('expenseRows');list.replaceChildren();for(const e of items){const tr=make('tr');tr.append(make('td',nameOf(e.accountId),'left'),make('td',e.name,'left'),make('td',e.day+'일'),make('td',fmt(e.amount)));const manage=make('td'),row=make('div',undefined,'row'),edit=make('button','수정','outline small'),del=make('button','삭제','danger small');edit.onclick=()=>expenseDialog(e);del.onclick=async()=>{if(await confirmAction('예정지출 삭제',e.name+' 항목을 삭제합니까?','삭제'))await mutate(['plannedExpenses'],tx=>tx.objectStore('plannedExpenses').delete(e.id))};row.append(edit,del);manage.append(row);tr.append(manage);list.append(tr)}if(!items.length){const tr=make('tr'),td=make('td','등록된 예정지출이 없습니다.','empty');td.colSpan=5;tr.append(td);list.append(tr)}}
+async function expenseDialog(old=null){if(!state.accounts.length){toast('계좌를 먼저 등록하세요.');return}const sel=make('select');fillSelect(sel,accountOptions(true),old?.accountId||$('expenseFilter').value||currentAccountId);const label=textInput(old?.name||'','예: 카드대금');const day=make('input');day.type='number';day.min='1';day.max='31';day.value=old?.day||1;const amount=textInput(old?fmt(old.amount):'','금액');formMoney(amount);const v=await modal(old?'예정지출 수정':'예정지출 추가','',[field('계좌 별칭',sel),field('지출 항목',label),field('출금일 (1~31일)',day),field('금액 (원)',amount)],[{text:'취소',cls:'outline',value:null},{text:'저장',get:()=>{const n=asMoney(amount.value),d=Number(day.value);if(!account(sel.value)||!label.value.trim()||!validDay(d)||n===null)throw new Error('계좌·항목·출금일·금액을 확인하세요.');return {id:old?.id||idNew(),accountId:sel.value,name:label.value.trim(),day:d,amount:n}}}]);if(v)await mutate(['plannedExpenses'],tx=>tx.objectStore('plannedExpenses').put(v))}
+function validateBackup(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('JSON 객체가 아닙니다.');
+ const version=raw.schemaVersion??1;if(version!==1&&version!==2)throw new Error('지원하지 않는 백업 버전입니다.');
+ if(!Array.isArray(raw.accounts)||!Array.isArray(raw.transactions))throw new Error('계좌 및 거래 내역 배열이 모두 필요합니다.');
+ if(version===2&&(!Array.isArray(raw.plannedExpenses)||!Array.isArray(raw.simulatedTransfers)))throw new Error('신규 백업의 필수 데이터가 누락되었습니다.');
+ for(const k of ['plannedExpenses','simulatedTransfers'])if(raw[k]!==undefined&&!Array.isArray(raw[k]))throw new Error(k+' 형식 오류');
+ const out={accounts:[],transactions:[],plannedExpenses:[],simulatedTransfers:[]};
+ const ids=new Set(); const check=(x,seen,kind)=>{if(!x||typeof x!=='object'||!validId(x.id)||seen.has(x.id))throw new Error(kind+' ID 누락 또는 중복');seen.add(x.id)};
+ const ordered=[...raw.accounts].sort((a,b)=>(b?.lastModified||0)-(a?.lastModified||0)||String(a?.id).localeCompare(String(b?.id)));
+ const fallback=new Map(ordered.map((a,i)=>[a?.id,i+1]));
+ for(const a of raw.accounts){check(a,ids,'계좌');if(a.id===OUTSIDE||!str(a.name)||!a.name.trim()||!validMoney(a.lastModified)||a.purpose!==undefined&&!str(a.purpose)||a.order!==undefined&&(!validInt(a.order)||a.order<1))throw new Error('계좌 정보 형식 오류');out.accounts.push({id:a.id,name:a.name,lastModified:a.lastModified,purpose:a.purpose??'',order:a.order??fallback.get(a.id)})}
+ const tids=new Set();for(const t of raw.transactions){check(t,tids,'거래');if(!ids.has(t.accountId)||!['set','deposit','expense'].includes(t.type)||!validInt(t.amount)||t.type!=='set'&&t.amount<0||!dateValid(t.date)||!timeValid(t.time)||t.datetime!==t.date+' '+t.time||t.memo!==undefined&&!str(t.memo)||t.createdAt!==undefined&&!validMoney(t.createdAt))throw new Error('거래 정보 또는 계좌 연결 오류');const record={id:t.id,accountId:t.accountId,type:t.type,amount:t.amount,memo:t.memo??'',date:t.date,time:t.time,datetime:t.datetime};if(t.createdAt!==undefined)record.createdAt=t.createdAt;out.transactions.push(record)}
+ const eids=new Set();for(const e of raw.plannedExpenses??[]){check(e,eids,'예정지출');if(!ids.has(e.accountId)||!str(e.name)||!e.name.trim()||!validDay(e.day)||!validMoney(e.amount))throw new Error('예정지출 정보 또는 계좌 연결 오류');out.plannedExpenses.push({id:e.id,accountId:e.accountId,name:e.name,day:e.day,amount:e.amount})}
+ const mids=new Set(),known=id=>id===OUTSIDE||ids.has(id);for(const m of raw.simulatedTransfers??[]){check(m,mids,'이체 계획');if(!known(m.from)||!known(m.to)||m.from===m.to||!validMoney(m.amount)||m.amount===0||!validMoney(m.createdAt))throw new Error('이체 계획 정보 또는 계좌 연결 오류');out.simulatedTransfers.push({id:m.id,from:m.from,to:m.to,amount:m.amount,createdAt:m.createdAt})}
+ return out;
+}
+async function exportJSON(){try{await queue;if(!isReady||blocked)throw new Error('데이터베이스를 사용할 수 없습니다.');const data=await readAll();const validated=validateBackup({schemaVersion:2,...data});const blob=new Blob([JSON.stringify({schemaVersion:2,...validated},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=make('a');a.href=url;a.download='GaGe_file_'+localDate().replace(/-/g,'')+'_'+localTime().replace(':','')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('JSON 다운로드를 시작했습니다.');return true}catch(e){reportError(e);return false}}
+async function importJSON(file){if(!file)return;try{await queue;const parsed=JSON.parse(await file.text()),data=validateBackup(parsed);const counts=x=>'계좌 '+x.accounts.length+'개 / 거래 '+x.transactions.length+'건 / 예정지출 '+x.plannedExpenses.length+'건 / 이체계획 '+x.simulatedTransfers.length+'건';const choice=await modal('JSON 불러오기','현재: '+counts(state)+'\n불러올 파일: '+counts(data)+'\n\n기존 데이터를 파일의 내용으로 교체합니다. 먼저 현재 데이터를 백업하는 것을 권장합니다.',[],[{text:'취소',cls:'outline',value:null},{text:'백업 후 불러오기',cls:'gray',value:'backup'},{text:'불러오기',value:'load'}]);if(!choice)return;if(choice==='backup'&&!await exportJSON())return;await mutate(STORES,tx=>{for(const k of STORES){const s=tx.objectStore(k);s.clear();for(const x of data[k])s.add(x)}},()=>{currentAccountId=recentAccounts()[0]?.id||null;cancelEditTx();resetMove();settingsOpen=false;page('entry');toast('불러오기 완료')})}catch(e){status('JSON 불러오기 실패',true);toast('불러오지 않았습니다. 기존 데이터 유지: '+e.message)}finally{$('fileInput').value=''}}
+$('menuToggle').onclick=openDrawer;$('menuClose').onclick=closeDrawer;$('shade').onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('drawer').classList.contains('open'))closeDrawer()});
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>page(b.dataset.page));
+$('entryAccount').onchange=e=>changeTarget(e.target.value);$('historyAccount').onchange=e=>changeTarget(e.target.value);
+$('addAccount').onclick=createAccount;$('renameAccount').onclick=renameAccount;$('deleteAccount').onclick=deleteAccount;
+$('cancelTx').onclick=()=>{cancelEditTx();page('history')};$('deleteTx').onclick=deleteTx;
+document.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>recordTx(b.dataset.tx));
+$('editHistory').onclick=editHistory;$('clearHistory').onclick=clearHistory;
+$('toggleSettings').onclick=()=>{settingsOpen=!settingsOpen;renderOverview()};
+$('applyMove').onclick=applyMove;$('cancelMove').onclick=resetMove;
+$('fromAccount').onchange=sourceProjection;
+$('clearMoves').onclick=async()=>{if(state.simulatedTransfers.length&&await confirmAction('시뮬레이션 내역 일괄 삭제','가상 이체 계획만 모두 삭제합니다. 실제 거래 및 예정지출은 그대로 유지됩니다.','삭제'))await mutate(['simulatedTransfers'],tx=>tx.objectStore('simulatedTransfers').clear(),resetMove)};
+$('addExpense').onclick=()=>expenseDialog();$('expenseFilter').onchange=renderExpenses;$('expenseSort').onchange=renderExpenses;
+$('saveBtn').onclick=()=>{closeDrawer();exportJSON()};$('loadBtn').onclick=()=>{closeDrawer();$('fileInput').click()};$('fileInput').onchange=e=>importJSON(e.target.files[0]);
+formMoney($('txAmount'));formMoney($('moveAmount'));
+$('fullBtn').onclick=async()=>{closeDrawer();try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else toast('이 기기에서는 전체화면 기능을 지원하지 않습니다.')}catch{toast('전체화면 기능을 사용할 수 없습니다.')}};
+let deferredPrompt=null;const iOS=/iP(ad|hone|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;const installed=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+if(iOS&&!installed)$('installBtn').hidden=false;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(!installed)$('installBtn').hidden=false});
+window.addEventListener('appinstalled',()=>{$('installBtn').hidden=true;deferredPrompt=null});
+$('installBtn').onclick=async()=>{closeDrawer();if(deferredPrompt){await deferredPrompt.prompt();const r=await deferredPrompt.userChoice;if(r.outcome==='accepted')$('installBtn').hidden=true;deferredPrompt=null}else if(iOS)await modal('앱 설치','Safari 공유 메뉴에서 홈 화면에 추가를 선택하세요.',[],[{text:'확인',value:true}]);else toast('브라우저 메뉴에서 앱 설치를 선택하세요.')};
+window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}});
+if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(e=>console.warn('서비스 워커 등록 실패:',e)))}
+(async()=>{setDefaultDateTime();renderEntry();try{db=await openDB();db.onversionchange=()=>{blocked=true;isReady=false;db.close();status('새 버전이 열렸습니다. 앱을 다시 실행하세요.',true);toast('데이터베이스 연결이 종료되었습니다. 앱을 다시 실행하세요.')};state=await readAll();currentAccountId=recentAccounts()[0]?.id||null;isReady=true;page('entry');status('저장 완료')}catch(e){status('DB 열기 실패',true);toast('데이터베이스를 열 수 없습니다. '+e.message)}})();
+</script>
 </body>
 </html>
