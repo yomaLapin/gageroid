@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_PREFIX = 'gageroid-cache-';
-const CACHE_NAME = CACHE_PREFIX + 'v2-202612001';
+const CACHE_NAME = CACHE_PREFIX + 'v2-202612002';
 const ROOT = new URL('./', self.location.href);
 const CORE = ['index.html', 'manifest.webmanifest'];
 const OPTIONAL = ['icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png','icons/apple-touch-icon.png'];
